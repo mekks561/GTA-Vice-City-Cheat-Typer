@@ -151,7 +151,7 @@ VSVersionInfo(
     Write-Host "    SHA256 $hash" -ForegroundColor Green
     Write-Host "    $shaPath" -ForegroundColor Green
 
-    # 2.1-D：控制台 CLI（GUI 子系统 exe 在交互控制台看不到 stdout）
+    # 2.1-D: console CLI (a GUI-subsystem exe prints no stdout in an interactive console)
     Write-Host "[4/4] console CLI..." -ForegroundColor Gray
     $cliExe = Join-Path $distDir "VC-Cheat-Typer-cli.exe"
     if (Test-Path -LiteralPath $cliExe) {
@@ -181,7 +181,7 @@ VSVersionInfo(
                 "VC-Cheat-Typer-onedir-" + $version + ".zip.previous-" +
                 (Get-Date -Format "yyyyMMdd-HHmmss"))) -Force
         }
-        # Compress-Archive 偶发读到被杀软/索引临时占用的 base_library.zip，重试即可
+        # Compress-Archive may hit a base_library.zip locked by AV/indexer; a retry is enough
         if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force }
         $zipped = $false
         for ($i = 1; $i -le 3 -and -not $zipped; $i++) {

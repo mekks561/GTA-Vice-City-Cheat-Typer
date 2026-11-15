@@ -1,6 +1,6 @@
 # v2.2 发布前验收报告
 
-> 版本 `APP_VER = 2.2.0`（tag `v2.2`）、配置 `STORE_VERSION = 3`
+> 代码级验收基于 `APP_VER = 2.2.0`（tag `v2.2`）；最终发布产物为 `2.2.1`（tag `v2.2.1`，commit `b44961b`），配置 `STORE_VERSION = 3`
 > 验收环境：Windows 11 (10.0.26300)、Python 3.13.14、PyInstaller 6.22.3
 > 验收方式：`build.ps1 -OneDir` 全链路 + 源码自检 + 三产物自检 + 覆盖率 + 哈希复核
 > 本轮验收**未修改任何业务代码**
@@ -19,7 +19,7 @@
 | 6 | 覆盖率（`vcct`，排除 ui/winapi/tray） | ≥ 80% | **86%** | 通过 |
 | 7 | 三产物构建 | 成功 | exe / cli.exe / onedir+zip 全部产出 | 通过 |
 | 8 | SHA256 清单复核 | 一致 | 三份清单逐项重算一致 | 通过 |
-| 9 | 打包 CLI 冒烟 | 可运行 | `version` → `v2.2.0 (config v3)` | 通过 |
+| 9 | 打包 CLI 冒烟 | 可运行 | `version` → `v2.2.1 (config v3)` | 通过 |
 
 ---
 
@@ -85,9 +85,9 @@ TOTAL   1726 stmts   215 miss   574 branch   77 part   86%
 
 | 产物 | 大小 | SHA256 |
 |---|---|---|
-| `dist/VC-Cheat-Typer.exe` | 12,110,377 B | `2fd3ecf530a1849f67ae3dda2bd47f0c3507152de36ed8688096318b484c38cb` |
-| `dist/VC-Cheat-Typer-cli.exe` | 8,881,397 B | `76cbdcabf71a3a6723fc64709a4a18d4002927a0ada25c760d48c837c4e95f97` |
-| `dist/VC-Cheat-Typer-onedir-2.2.0.zip` | 12,123,158 B | `75191d79e70071fdbcf9b73503d99faf83ccf7b4f3ecd326c66b574b0cac59e3` |
+| `dist/VC-Cheat-Typer.exe` | 12,110,110 B | `02344afb2590cb3551f634ce18f11cbb9b379d569d0e2cca6bd36186297a33c6` |
+| `dist/VC-Cheat-Typer-cli.exe` | 8,881,065 B | `53e14f46ea77aa78330246867e7ad8df5346d248808704f75aea74a85b57dbff` |
+| `dist/VC-Cheat-Typer-onedir-2.2.1.zip` | 12,121,718 B | `d25f8767221fab17c0c860d1583c8b924d4bae2aadc1734814ec76db89ef1865` |
 | `dist/SBOM.json` | 834 B | CycloneDX 1.5 |
 
 三份 `.txt` 清单均已用 `Get-FileHash` 重算比对，结果一致。
