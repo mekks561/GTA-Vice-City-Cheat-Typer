@@ -625,7 +625,7 @@ class SettingsDialog(tk.Toplevel):
         nb.pack(fill="both", expand=True, padx=12, pady=(12, 6))
         nb.add(self._page_general(nb), text="  常规  ")
         nb.add(self._page_input(nb), text="  输入  ")
-        nb.add(self._page_games(nb), text="  游戏  ")
+        nb.add(self._page_games(nb), text="  目标规则  ")
         nb.add(self._page_data(nb), text="  数据  ")
         ttk.Button(self, text="关闭", command=self._close).pack(pady=(2, 10))
 
@@ -803,26 +803,29 @@ class SettingsDialog(tk.Toplevel):
         ttk.Button(box3, text="注入自检", command=app.open_test_window).pack(side="left", padx=(8, 0))
         return frm
 
-    # -- 游戏（自动切方案规则表） ---------------------------------------------
+    # -- 目标规则（targets 主表） -------------------------------------------
     def _page_games(self, nb):
         frm = self._page(nb)
         ttk.Label(
             frm,
-            text="游戏窗口在前台且稳定 0.8 秒后，自动切换到规则指定的方案。\n推荐按进程名（exe）匹配；发送过程中绝不切换。",
+            text="目标窗口在前台且稳定 0.8 秒后，自动切换到规则指定的方案。\n列表顺序即优先级：第一条启用的命中规则生效。",
             style="Muted.TLabel",
             justify="left",
         ).pack(anchor="w", pady=(0, 8))
 
         wrap = tk.Frame(frm, bg=C["panel"], highlightthickness=1, highlightbackground=C["line"])
         wrap.pack(fill="both", expand=True)
-        cols = ("name", "match", "pattern", "profile", "enabled")
-        self.games_tree = ttk.Treeview(wrap, columns=cols, show="headings", height=7)
+        cols = ("enabled", "name", "match", "pattern", "profile", "strategy", "ime", "fg")
+        self.games_tree = ttk.Treeview(wrap, columns=cols, show="headings", height=8)
         for key, (text, width, anchor) in {
-            "name": ("规则名称", 120, "w"),
-            "match": ("方式", 60, "center"),
-            "pattern": ("匹配内容", 140, "w"),
-            "profile": ("目标方案", 110, "w"),
-            "enabled": ("启用", 50, "center"),
+            "enabled": ("启用", 46, "center"),
+            "name": ("规则名称", 110, "w"),
+            "match": ("方式", 56, "center"),
+            "pattern": ("匹配内容", 130, "w"),
+            "profile": ("目标方案", 96, "w"),
+            "strategy": ("发送策略", 100, "w"),
+            "ime": ("IME", 56, "center"),
+            "fg": ("前台", 50, "center"),
         }.items():
             self.games_tree.heading(key, text=text)
             self.games_tree.column(key, width=width, anchor=anchor)
@@ -836,59 +839,49 @@ class SettingsDialog(tk.Toplevel):
         btns.pack(fill="x", pady=(8, 0))
         ttk.Button(btns, text="添加", command=self._add_rule).pack(side="left")
         ttk.Button(btns, text="编辑", command=self._edit_rule).pack(side="left", padx=(6, 0))
+        ttk.Button(btns, text="上移", command=lambda: self._move_rule(-1)).pack(side="left", padx=(6, 0))
+        ttk.Button(btns, text="下移", command=lambda: self._move_rule(1)).pack(side="left", padx=(6, 0))
         ttk.Button(btns, text="删除", command=self._del_rule).pack(side="left", padx=(6, 0))
-        self._reload_games()
+        ttk.Button(btns, text="从 games 迁移", command=self._migrate_targets).pack(side="right")
 
-        # 2.0：通用目标规则（配置驱动，优先级高于 games）
-        tbox = ttk.LabelFrame(frm, text=" 目标规则（v2.0，配置驱动） ", padding=10)
+        tbox = ttk.LabelFrame(frm, text=" 匹配测试 ", padding=10)
         tbox.pack(fill="x", pady=(10, 0))
-        self.lbl_targets = ttk.Label(tbox, text="", style="Muted.TLabel", justify="left")
-        self.lbl_targets.pack(anchor="w")
-        trow = ttk.Frame(tbox)
-        trow.pack(fill="x", pady=(6, 0))
-        ttk.Button(trow, text="从 games 规则生成 targets", command=self._migrate_targets).pack(side="left")
-        self._reload_targets_info()
+        row = ttk.Frame(tbox)
+        row.pack(fill="x")
+        ttk.Label(row, text="exe").pack(side="left")
+        self.var_test_exe = tk.StringVar()
+        tk.Entry(row, textvariable=self.var_test_exe, width=16, font=("Consolas", 10)).pack(side="left", padx=(6, 12))
+        ttk.Label(row, text="标题").pack(side="left")
+        self.var_test_title = tk.StringVar()
+        tk.Entry(row, textvariable=self.var_test_title, width=22, font=("Microsoft YaHei UI", 10)).pack(side="left", padx=(6, 12))
+        ttk.Button(row, text="测试", command=self._test_match).pack(side="left")
+        self.lbl_test = ttk.Label(tbox, text="输入 exe 或窗口标题后点「测试」", style="Muted.TLabel", justify="left")
+        self.lbl_test.pack(anchor="w", pady=(8, 0))
+
+        self._reload_games()
         return frm
 
-    def _reload_targets_info(self):
-        targets = self.app.store.get("targets") or []
-        self.lbl_targets.configure(
-            text=f"当前 {len(targets)} 条通用目标规则"
-            + (f"（示例：{targets[0]['name']} → {targets[0]['match_type']}:{targets[0]['pattern']}）" if targets else "")
-            + "\n非空时优先于上方 games 规则；可带方案 / 发送策略 / IME 策略 / 前台要求。"
-            + "\n更多字段见 docs/PACK-FORMAT.md 与 CLI：python -m vcct.cli targets"
-        )
-
-    def _migrate_targets(self):
-        app = self.app
-        converted = targets_from_games(app.store.get("games") or [])
-        if not converted:
-            messagebox.showinfo("没有可迁移的规则", "请先在上方添加 games 规则。", parent=self)
-            return
-        existing = list(app.store.get("targets") or [])
-        names = {t["name"] for t in existing}
-        added = [t for t in converted if t["name"] not in names]
-        if not added:
-            messagebox.showinfo("无需迁移", "这些 games 规则都已存在对应的目标规则。", parent=self)
-            return
-        app.store["targets"] = existing + added
-        app.persist()
-        self._reload_targets_info()
-        app.log(f"已生成 {len(added)} 条通用目标规则（targets），优先级高于 games。", "ok")
+    def _save_targets(self, targets):
+        self.app.store["targets"] = normalize_targets(targets)
+        self.app.persist()
+        self._reload_games()
 
     def _reload_games(self):
         self.games_tree.delete(*self.games_tree.get_children())
-        for i, g in enumerate(self.app.store.get("games") or []):
+        for i, item in enumerate(self.app.store.get("targets") or []):
             self.games_tree.insert(
                 "",
                 "end",
                 iid=str(i),
                 values=(
-                    g["name"],
-                    "进程" if g["match_type"] == "exe" else "标题",
-                    g["pattern"],
-                    g["profile"],
-                    "✔" if g["enabled"] else "—",
+                    "✔" if item.get("enabled") else "—",
+                    item.get("name", ""),
+                    item.get("match_type", "exe"),
+                    item.get("pattern", ""),
+                    item.get("profile_ref", ""),
+                    item.get("strategy_ref") or "(跟随全局)",
+                    item.get("ime_policy", "disable"),
+                    "需要" if item.get("require_foreground") else "不限",
                 ),
             )
 
@@ -896,37 +889,85 @@ class SettingsDialog(tk.Toplevel):
         dlg = GameRuleDialog(self, self.app, None)
         self.wait_window(dlg)
         if dlg.result:
-            self.app.store.setdefault("games", []).append(dlg.result)
-            self.app.persist()
-            self._reload_games()
-            self.app.log(f"已添加自动切换规则「{dlg.result['name']}」→「{dlg.result['profile']}」。", "ok")
+            targets = list(self.app.store.get("targets") or [])
+            targets.append(dlg.result)
+            self._save_targets(targets)
+            self.app.log(f"已添加目标规则「{dlg.result['name']}」。", "ok")
 
     def _edit_rule(self):
         sel = self.games_tree.selection()
         if not sel:
             return
         idx = int(sel[0])
-        games = self.app.store.get("games") or []
-        if idx >= len(games):
+        targets = list(self.app.store.get("targets") or [])
+        if idx >= len(targets):
             return
-        dlg = GameRuleDialog(self, self.app, games[idx])
+        dlg = GameRuleDialog(self, self.app, targets[idx])
         self.wait_window(dlg)
         if dlg.result:
-            games[idx] = dlg.result
-            self.app.persist()
-            self._reload_games()
+            targets[idx] = dlg.result
+            self._save_targets(targets)
 
     def _del_rule(self):
         sel = self.games_tree.selection()
         if not sel:
             return
         idx = int(sel[0])
-        games = self.app.store.get("games") or []
-        if idx < len(games):
-            rule = games.pop(idx)
-            self.app.persist()
-            self._reload_games()
-            self.app.log(f"已删除切换规则「{rule['name']}」。", "info")
+        targets = list(self.app.store.get("targets") or [])
+        if idx >= len(targets):
+            return
+        name = targets[idx].get("name", "")
+        if not messagebox.askyesno("删除规则", f"确定删除目标规则「{name}」？", parent=self):
+            return
+        targets.pop(idx)
+        self._save_targets(targets)
+        self.app.log(f"已删除目标规则「{name}」。", "info")
+
+    def _move_rule(self, delta):
+        sel = self.games_tree.selection()
+        if not sel:
+            return
+        idx = int(sel[0])
+        targets = list(self.app.store.get("targets") or [])
+        moved = move_target(targets, idx, delta)
+        if moved == targets:
+            return
+        self._save_targets(moved)
+        new_idx = str(idx + delta)
+        self.games_tree.selection_set(new_idx)
+        self.games_tree.see(new_idx)
+
+    def _test_match(self):
+        targets = self.app.store.get("targets") or []
+        if not targets:
+            self.lbl_test.configure(text="当前没有目标规则")
+            return
+        hit = evaluate_targets(targets, title=self.var_test_title.get().strip(), exe=self.var_test_exe.get().strip())
+        if not hit:
+            self.lbl_test.configure(text="未命中任何规则（将沿用当前方案）")
+            return
+        resolved = resolve_target(hit, self.app.store)
+        index = targets.index(hit) + 1
+        profile = resolved["profile"] or "(沿用当前方案)"
+        strategy = resolved["strategy"] or "(跟随全局)"
+        self.lbl_test.configure(
+            text=f"命中 #{index} {hit['name']}（{hit['match_type']}:{hit['pattern']}）→ 方案 {profile} / 策略 {strategy}"
+        )
+
+    def _migrate_targets(self):
+        app = self.app
+        converted = targets_from_games(app.store.get("games") or [])
+        if not converted:
+            messagebox.showinfo("没有可迁移的规则", "配置里没有 games 规则。", parent=self)
+            return
+        existing = list(app.store.get("targets") or [])
+        names = {t["name"] for t in existing}
+        added = [t for t in converted if t["name"] not in names]
+        if not added:
+            messagebox.showinfo("无需迁移", "这些 games 规则都已存在对应的目标规则。", parent=self)
+            return
+        self._save_targets(existing + added)
+        app.log(f"已迁移 {len(added)} 条 games 规则到目标规则。", "ok")
 
     # -- 数据 ---------------------------------------------------------------
     def _page_data(self, nb):
