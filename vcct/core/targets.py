@@ -136,3 +136,43 @@ def parse_target_spec(text: str) -> dict | None:
     if not m:
         return None
     return {"match_type": m.group(1).lower(), "pattern": m.group(2).strip()}
+
+
+def validate_target_rule(rule: dict, store: dict | None = None) -> list[str]:
+    """校验一条待保存的目标规则，返回错误文案列表（空列表 = 通过）。
+
+    纯函数，不做归一化——归一化由 `normalize_targets` 负责。
+    """
+    store = store or {}
+    errors: list[str] = []
+
+    pattern = str(rule.get("pattern") or "").strip()
+    if not pattern:
+        errors.append("请填写匹配内容")
+
+    match_type = str(rule.get("match_type") or "exe").strip().lower()
+    if match_type not in MATCH_TYPES:
+        errors.append(f"匹配方式无效：{match_type}")
+
+    profile = str(rule.get("profile_ref") or "")
+    names = {p.get("name") for p in (store.get("profiles") or [])}
+    if not profile or profile not in names:
+        errors.append("目标方案不存在")
+
+    ref = str(rule.get("strategy_ref") or "")
+    if ref and ref not in (store.get("strategies") or {}):
+        errors.append("发送策略不存在")
+
+    return errors
+
+
+def move_target(items: list[dict], index: int, delta: int) -> list[dict]:
+    """返回交换后的新列表；越界或无效索引时返回原顺序副本。"""
+    out = list(items or [])
+    if delta == 0 or index < 0 or index >= len(out):
+        return out
+    dest = index + delta
+    if dest < 0 or dest >= len(out):
+        return out
+    out[index], out[dest] = out[dest], out[index]
+    return out
