@@ -43,8 +43,8 @@ UI 不得自行定义默认值或范围，所有写入路径都必须经过该�
 | `name` | str | 为空时回退为 `pattern` |
 | `match_type` | `exe` / `title` / `class` | 必选，非法值归一化为 `exe` |
 | `pattern` | str | 必填，非空 |
-| `require_foreground` | bool | 默认 `False` |
-| `ime_policy` | `disable` / `auto` / `cn` / `en` | 非法值归一化为默认 |
+| `require_foreground` | bool | 默认 `True`（与 dataclass 一致） |
+| `ime_policy` | `disable` / `keep` | 非法值归一化为 `disable` |
 | `strategy_ref` | str | 空 = 跟随全局；非空必须在 `store["strategies"]` 中存在 |
 | `profile_ref` | str | 必须存在于 `store["profiles"]` |
 | `enabled` | bool | 默认 `True` |
@@ -64,7 +64,7 @@ UI 只负责调整顺序，不改变判定逻辑。
   - 匹配内容 Entry（等宽字体）
   - 目标方案 Combobox（`store["profiles"]` 的 name）
   - 发送策略 Combobox（`(跟随全局)` + `store["strategies"]` 的键）
-  - IME 策略 Combobox（disable / auto / cn / en）
+  - IME 策略 Combobox（disable / keep）
   - 前台要求 Checkbutton
   - 启用 Checkbutton
   - 匹配方式帮助文案（class 需填窗口类名，可用诊断包或 Spy 工具获取）
