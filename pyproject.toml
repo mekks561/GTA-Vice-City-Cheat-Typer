@@ -33,7 +33,7 @@ packages = ["vcct", "vcct.core", "vcct.ui"]
 [tool.ruff]
 line-length = 140
 target-version = "py38"
-exclude = ["tests", "build", "dist"]
+exclude = ["tests", "build", "dist", "docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B"]
