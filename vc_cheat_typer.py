@@ -647,7 +647,10 @@ class SettingsDialog(tk.Toplevel):
             frm, text="关闭窗口时最小化到托盘（取消勾选 = 关闭即退出）", variable=self.app.var_tray, command=self.app._on_setting_change
         ).pack(anchor="w", pady=4)
         ttk.Checkbutton(
-            frm, text="按游戏自动切换方案（规则在「游戏」页配置）", variable=self.app.var_auto_switch, command=self.app._on_setting_change
+            frm,
+            text="按游戏自动切换方案（规则在「目标规则」页配置）",
+            variable=self.app.var_auto_switch,
+            command=self.app._on_setting_change,
         ).pack(anchor="w", pady=4)
         ttk.Checkbutton(
             frm, text="启用扩展点（前置/后置钩子，高级功能，默认关闭）", variable=self.app.var_hooks, command=self.app._on_setting_change
@@ -1125,7 +1128,7 @@ class OnboardWizard(tk.Toplevel):
                 box, text=name, variable=self.var_preset, value=name, bg=C["bg"], font=("Microsoft YaHei UI", 11), selectcolor="#ffffff"
             ).pack(anchor="w", pady=2)
         ttk.Checkbutton(
-            self.body, text="游戏在前台时自动启用这套参数（按进程 gta-vc 识别，可稍后在 设置 → 游戏 修改）", variable=self.var_rule
+            self.body, text="游戏在前台时自动启用这套参数（按进程 gta-vc 识别，可稍后在 设置 → 目标规则 修改）", variable=self.var_rule
         ).pack(anchor="w", pady=(14, 0))
         self._nav(next_text="下一步 →", next_cmd=lambda: self._show(1))
 
@@ -1228,9 +1231,12 @@ class OnboardWizard(tk.Toplevel):
         app = self.app
         app.settings["onboarded"] = True
         if self.var_rule.get():
-            games = app.store.setdefault("games", [])
-            if not any(g["match_type"] == "exe" and g["pattern"] == "gta-vc" for g in games):
-                games.append({"name": "GTA VC", "match_type": "exe", "pattern": "gta-vc", "profile": app.active_profile, "enabled": True})
+            targets = list(app.store.get("targets") or [])
+            if not any(x["match_type"] == "exe" and x["pattern"] == "gta-vc" for x in targets):
+                targets.append(
+                    {"name": "GTA VC", "match_type": "exe", "pattern": "gta-vc", "profile_ref": app.active_profile, "enabled": True}
+                )
+                app.store["targets"] = normalize_targets(targets)
             app.settings["auto_switch"] = True
         app._on_setting_change()
         app.log("向导完成。切到游戏窗口按热键即可；设置里可随时调整全部选项。", "ok")
@@ -2622,7 +2628,8 @@ class CheatApp:
                 if rule["name"] not in self._switch_warned:
                     self._switch_warned.add(rule["name"])
                     self.log(
-                        f"⚠ 自动切换规则「{rule['name']}」指向不存在的方案「{rule['profile']}」，已跳过。可在 设置 → 游戏 修正。", "warn"
+                        f"⚠ 自动切换规则「{rule['name']}」指向不存在的方案「{rule['profile']}」，已跳过。可在 设置 → 目标规则 修正。",
+                        "warn",
                     )
                 return
             key = (rule["name"], rule["profile"])

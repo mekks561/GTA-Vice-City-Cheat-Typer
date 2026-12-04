@@ -131,7 +131,7 @@ EN_TEXT: dict[str, str] = {
     "  已安装  ": "  Installed  ",
     "游戏内悬浮提示（发送结果显示在右下角，不抢焦点）": "In-game toast (result at bottom-right, does not steal focus)",
     "关闭窗口时最小化到托盘（取消勾选 = 关闭即退出）": "Minimize to tray on close (uncheck = close means quit)",
-    "按游戏自动切换方案（规则在「游戏」页配置）": "Auto-switch profile by game (rules on the Game tab)",
+    "按游戏自动切换方案（规则在「目标规则」页配置）": "Auto-switch profile by game (rules on the Targets tab)",
     "启用扩展点（前置/后置钩子，高级功能，默认关闭）": "Enable hooks (before/after, advanced, off by default)",
     "在任何窗口按这个键可一键暂停/恢复全部秘籍热键。": "Press this key anywhere to pause/resume all cheat hotkeys.",
     "仅当目标窗口在前台时才发送（强烈建议开启）": "Only send when target window is in foreground (strongly recommended)",
