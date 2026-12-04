@@ -165,9 +165,11 @@ from vcct.core.strategy import (  # noqa: F401
 )
 from vcct.core.targets import (  # noqa: F401
     evaluate_targets,
+    move_target,
     normalize_targets,
     resolve_target,
     targets_from_games,
+    validate_target_rule,
 )
 from vcct.core.hooks import HookBus  # noqa: F401
 from vcct.loggingx import (  # noqa: F401
@@ -516,15 +518,17 @@ class CheatDialog(tk.Toplevel):
 # 1.8 游戏切换规则编辑对话框
 # ----------------------------------------------------------------------------
 class GameRuleDialog(tk.Toplevel):
+    """目标规则编辑弹窗（v2.3：覆盖 targets 全字段）。"""
+
     def __init__(self, master, app: "CheatApp", rule: dict | None):
         super().__init__(master)
         self.app = app
         self.result: dict | None = None
         rule = rule or {}
-        self.title("编辑切换规则" if rule else "添加切换规则")
+        self.title("编辑目标规则" if rule else "添加目标规则")
         self.resizable(False, False)
         self.transient(master)
-        bind_dialog_keys(self)  # 1.8-G
+        bind_dialog_keys(self)
         self.configure(bg="#f5f6f8")
         self.grab_set()
 
@@ -532,28 +536,44 @@ class GameRuleDialog(tk.Toplevel):
         body.pack(fill="both", expand=True, padx=12, pady=12)
         body.columnconfigure(1, weight=1)
 
+        profiles = [p["name"] for p in app.store.get("profiles") or []]
+        strategies = ["(跟随全局)"] + sorted((app.store.get("strategies") or {}).keys())
+
         self.var_name = tk.StringVar(value=rule.get("name", ""))
         self.var_type = tk.StringVar(value=rule.get("match_type", "exe"))
         self.var_pattern = tk.StringVar(value=rule.get("pattern", ""))
-        self.var_profile = tk.StringVar(value=rule.get("profile") or app.active_profile)
+        self.var_profile = tk.StringVar(value=rule.get("profile_ref") or (profiles[0] if profiles else ""))
+        self.var_strategy = tk.StringVar(value=rule.get("strategy_ref") or "(跟随全局)")
+        self.var_ime = tk.StringVar(value=rule.get("ime_policy", "disable"))
+        self.var_fg = tk.BooleanVar(value=bool(rule.get("require_foreground", True)))
         self.var_enabled = tk.BooleanVar(value=bool(rule.get("enabled", True)))
 
-        names = [p["name"] for p in app.store["profiles"]]
         rows = [
             ("规则名称", tk.Entry(body, textvariable=self.var_name, font=("Microsoft YaHei UI", 10))),
-            ("匹配方式", ttk.Combobox(body, textvariable=self.var_type, state="readonly", values=["exe", "title"], width=10)),
+            ("匹配方式", ttk.Combobox(body, textvariable=self.var_type, state="readonly", values=["exe", "title", "class"], width=10)),
             ("匹配内容", tk.Entry(body, textvariable=self.var_pattern, font=("Consolas", 11))),
-            ("目标方案", ttk.Combobox(body, textvariable=self.var_profile, state="readonly", values=names)),
+            ("目标方案", ttk.Combobox(body, textvariable=self.var_profile, state="readonly", values=profiles)),
+            ("发送策略", ttk.Combobox(body, textvariable=self.var_strategy, state="readonly", values=strategies)),
+            ("IME 策略", ttk.Combobox(body, textvariable=self.var_ime, state="readonly", values=["disable", "keep"], width=10)),
         ]
         for i, (label, widget) in enumerate(rows):
             tk.Label(body, text=label, bg="#ffffff", fg="#374151", font=("Microsoft YaHei UI", 10)).grid(
                 row=i, column=0, sticky="w", pady=6, padx=(0, 12)
             )
             widget.grid(row=i, column=1, sticky="ew", pady=6, ipady=3)
-        ttk.Checkbutton(body, text="启用这条规则", variable=self.var_enabled).grid(row=len(rows), column=1, sticky="w", pady=(8, 0))
+
+        checks = tk.Frame(body, bg="#ffffff")
+        checks.grid(row=len(rows), column=1, sticky="w", pady=(8, 0))
+        ttk.Checkbutton(checks, text="要求窗口在前台", variable=self.var_fg).pack(side="left")
+        ttk.Checkbutton(checks, text="启用这条规则", variable=self.var_enabled).pack(side="left", padx=(14, 0))
+
         tk.Label(
             body,
-            text="exe = 按进程名匹配（推荐，如 gta-vc）；\ntitle = 按窗口标题匹配（易误判浏览器标签，慎用）。",
+            text=(
+                "exe = 进程名（推荐，如 gta-vc）；title = 窗口标题关键字；class = 窗口类名。\n"
+                "IME 选 disable 会临时关闭输入法，避免中文输入拦截按键。\n"
+                "列表顺序即优先级：第一条启用的命中规则生效。"
+            ),
             bg="#ffffff",
             fg="#6b7280",
             justify="left",
@@ -568,21 +588,22 @@ class GameRuleDialog(tk.Toplevel):
         self.geometry(f"+{master.winfo_rootx() + 80}+{master.winfo_rooty() + 80}")
 
     def _ok(self):
-        pattern = self.var_pattern.get().strip()
-        if not pattern:
-            messagebox.showwarning("缺少内容", "请填写匹配内容（进程名或标题关键字）。", parent=self)
-            return
-        profile = self.var_profile.get().strip()
-        if not profile:
-            messagebox.showwarning("缺少方案", "请选择命中后要切换到的方案。", parent=self)
-            return
-        self.result = {
-            "name": self.var_name.get().strip() or pattern,
-            "match_type": self.var_type.get(),
-            "pattern": pattern,
-            "profile": profile,
+        strategy = self.var_strategy.get().strip()
+        rule = {
+            "name": self.var_name.get().strip(),
+            "match_type": self.var_type.get().strip() or "exe",
+            "pattern": self.var_pattern.get().strip(),
+            "profile_ref": self.var_profile.get().strip(),
+            "strategy_ref": "" if strategy == "(跟随全局)" else strategy,
+            "ime_policy": self.var_ime.get().strip() or "disable",
+            "require_foreground": bool(self.var_fg.get()),
             "enabled": bool(self.var_enabled.get()),
         }
+        errors = validate_target_rule(rule, self.app.store)
+        if errors:
+            messagebox.showwarning("规则未通过校验", "\n".join(errors), parent=self)
+            return
+        self.result = normalize_targets([rule])[0]
         self.destroy()
 
 
