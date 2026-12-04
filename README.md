@@ -32,7 +32,7 @@
 - 连按去抖：同一秘籍 250ms 内重复触发只发一次（可在「⋯ 更多」→ 设置里改）
 - 发送质量日志：`logs/app.log` 记录每次发送的计划/实际时长与偏差，节奏被拖慢（丢字前兆）会打 WARN
 - 托盘常驻（1.8）：关闭/最小化窗口即收进系统托盘，托盘菜单 显示 / 暂停热键 / 退出；Explorer 重启后图标自动恢复
-- 按游戏自动切方案（1.8）：配置「游戏规则表」（按进程名或标题匹配），游戏窗口到前台 0.8 秒后自动切换到对应方案（发送中绝不切换）
+- 按游戏自动切方案（1.8 → 2.3）：目标规则页直接编辑 `targets`（exe / title / class 匹配 + 方案 + 发送策略 + IME + 前台要求），列表顺序即优先级，内置匹配测试；游戏窗口到前台 0.8 秒后切换（发送中绝不切换）
 - 首次启动向导（1.8）：选参数预设 → 注入自检 → 冲突检测三步跑通，`Ctrl+F1` 随时重开
 - 设置对话框（1.8）：目标关键字 / 间隔 / 方案管理 / 导入导出 / 统计 / 自动切换规则全部收进「⚙ 设置」（常规 / 输入 / 游戏 / 数据 四页），主界面只留高频操作
 - 热键总览（1.8）：一张表列出全部热键、占用状态、所属方案，冲突红标，支持「重新检测占用」与导出为文本
@@ -174,7 +174,7 @@ python -m vcct.cli --help
 |---|---|---|
 | **2.0-A** | `vcct.core` 核心库独立 | 新增 `vcct/core/` 门面包（公共 API）+ `targets` / `strategy` / `hooks` 三个平台无关模块。**兼容式抽库**：既有 `vcct/*.py` 原地保留为实现层，1.7～1.9 的 import、spec、UI 全部不动（规避"抽库演变成重写"风险）；`loggingx` 的崩溃弹窗改为 UI 层注入，实现层彻底零 tkinter；AST 守卫测试检查 core 不 import tkinter / ctypes，`import vcct.core` 不会加载 Win32 DLL |
 | **2.0-B** | 发送策略引擎 | `SendStrategy` 只暴露 5 个参数（kind / interval / hold / pre / retries）：`fixed`（默认，与 1.9.1 参数完全一致、不重试）、`burst`（整串最快）、`adaptive`（丢字自动加长间隔并按剩余字符重试）。秘籍级可指定，具名策略表 `strategies` 可继承，目标规则可 `strategy_ref` 引用 |
-| **2.0-C** | 目标应用规则化 | `Target = {name, match(exe/title/class), require_foreground, ime_policy, strategy_ref, profile_ref}`。配置可选字段 `targets`，非空时优先于 1.8 的 `games`；缺省空 = 旧行为。新增一个目标（记事本/模拟器）只改配置不改代码；设置 → 游戏 可一键从 games 生成 targets |
+| **2.0-C** | 目标应用规则化 | `Target = {name, match(exe/title/class), require_foreground, ime_policy, strategy_ref, profile_ref}`。配置可选字段 `targets`，非空时优先于 1.8 的 `games`；缺省空 = 旧行为。新增一个目标（记事本/模拟器）只改配置不改代码；2.3 起设置 → 目标规则 可视化编辑 targets，旧 games 规则可一键迁移 |
 | **2.0-D** | 扩展点 | `HookBus` 前置/后置钩子（否决发送、发送后回调），内置"切窗口/回切"与"纯日志"两个示例工厂；**默认关闭**，可在 设置 → 常规 打开。钩子内部抛异常不影响发送 |
 | **2.0-E** | 命令行入口 | `python -m vcct.cli` 或 `VC-Cheat-Typer.exe --cli`：`version` / `list` / `targets` / `strategies` / `pack info` / `send`（**默认只预演，必须 `--execute` 才真正注入**）/ `export-v2` |
 | **2.0-F** | 双产物与升级出口 | onefile（便携）+ onedir（启动快，`build.ps1 -OneDir` 生成 zip + SHA256）；`--export-v2` / 界面导出保留回退路径；v3 配置不变，新增 `targets` / `strategies` / `hooks_enabled` 全部可选 |
