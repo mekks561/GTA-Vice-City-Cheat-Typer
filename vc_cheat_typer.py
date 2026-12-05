@@ -158,10 +158,14 @@ from vcct.templates import (  # noqa: F401
 
 # 2.0：通用输入平台能力（纯逻辑，零 tkinter）
 from vcct.core.strategy import (  # noqa: F401
+    describe_plan,
     normalize_strategy,
+    normalize_strategies,
     plan_send,
+    rename_strategy_refs,
     resolve_strategy,
     should_retry,
+    strategy_references,
     validate_strategy_spec,
 )
 from vcct.core.targets import (  # noqa: F401
@@ -738,6 +742,7 @@ class SettingsDialog(tk.Toplevel):
         nb.add(self._page_general(nb), text="  常规  ")
         nb.add(self._page_input(nb), text="  输入  ")
         nb.add(self._page_games(nb), text="  目标规则  ")
+        nb.add(self._page_strategies(nb), text="  发送策略  ")
         nb.add(self._page_data(nb), text="  数据  ")
         ttk.Button(self, text="关闭", command=self._close).pack(pady=(2, 10))
 
@@ -1083,6 +1088,163 @@ class SettingsDialog(tk.Toplevel):
             return
         self._save_targets(existing + added)
         app.log(f"已迁移 {len(added)} 条 games 规则到目标规则。", "ok")
+
+    # -- 发送策略（strategies 主表） -----------------------------------------
+    def _page_strategies(self, nb):
+        frm = self._page(nb)
+        ttk.Label(
+            frm,
+            text="具名策略可在目标规则里被引用；字段留空表示跟随全局设置。删除被引用的策略会同步清空规则里的引用。",
+            style="Muted.TLabel",
+            justify="left",
+        ).pack(anchor="w", pady=(0, 8))
+
+        wrap = tk.Frame(frm, bg=C["panel"], highlightthickness=1, highlightbackground=C["line"])
+        wrap.pack(fill="both", expand=True)
+        cols = ("name", "kind", "interval", "hold", "pre", "retries", "refs")
+        self.strategy_tree = ttk.Treeview(wrap, columns=cols, show="headings", height=8)
+        for key, (text, width, anchor) in {
+            "name": ("名称", 130, "w"),
+            "kind": ("类型", 80, "center"),
+            "interval": ("每字间隔", 84, "center"),
+            "hold": ("按住", 70, "center"),
+            "pre": ("前置延迟", 90, "center"),
+            "retries": ("重试", 50, "center"),
+            "refs": ("被引用", 200, "w"),
+        }.items():
+            self.strategy_tree.heading(key, text=text)
+            self.strategy_tree.column(key, width=width, anchor=anchor)
+        vsb = ttk.Scrollbar(wrap, orient="vertical", command=self.strategy_tree.yview)
+        self.strategy_tree.configure(yscrollcommand=vsb.set)
+        self.strategy_tree.pack(side="left", fill="both", expand=True)
+        vsb.pack(side="right", fill="y")
+        self.strategy_tree.bind("<Double-1>", lambda e: self._edit_strategy())
+
+        btns = ttk.Frame(frm)
+        btns.pack(fill="x", pady=(8, 0))
+        ttk.Button(btns, text="添加", command=self._add_strategy).pack(side="left")
+        ttk.Button(btns, text="编辑", command=self._edit_strategy).pack(side="left", padx=(6, 0))
+        ttk.Button(btns, text="删除", command=self._del_strategy).pack(side="left", padx=(6, 0))
+
+        pbox = ttk.LabelFrame(frm, text=" 发送预演 ", padding=10)
+        pbox.pack(fill="x", pady=(10, 0))
+        row = ttk.Frame(pbox)
+        row.pack(fill="x")
+        ttk.Label(row, text="秘籍代码").pack(side="left")
+        self.var_preview_code = tk.StringVar(value="ASPIRINE")
+        tk.Entry(row, textvariable=self.var_preview_code, width=22, font=("Consolas", 10)).pack(side="left", padx=(6, 12))
+        ttk.Button(row, text="预演", command=self._preview_strategy).pack(side="left")
+        self.lbl_preview = ttk.Label(pbox, text="选一条策略，输入代码后点预演", style="Muted.TLabel", justify="left")
+        self.lbl_preview.pack(anchor="w", pady=(8, 0))
+
+        self._reload_strategies()
+        return frm
+
+    def _reload_strategies(self):
+        sel = self.strategy_tree.selection()
+        keep = sel[0] if sel else ""
+        self.strategy_tree.delete(*self.strategy_tree.get_children())
+        targets = self.app.store.get("targets") or []
+        for name, spec in (self.app.store.get("strategies") or {}).items():
+            spec = normalize_strategy(spec)
+            refs = strategy_references(targets, name)
+            self.strategy_tree.insert(
+                "",
+                "end",
+                iid=name,
+                values=(
+                    name,
+                    spec["kind"],
+                    "全局" if spec["interval_ms"] is None else spec["interval_ms"],
+                    "全局" if spec["hold_ms"] is None else spec["hold_ms"],
+                    "全局" if spec["pre_delay_ms"] is None else spec["pre_delay_ms"],
+                    spec["retries"] if spec["kind"] == "adaptive" else "—",
+                    "、".join(refs) if refs else "—",
+                ),
+            )
+        if keep and self.strategy_tree.exists(keep):
+            self.strategy_tree.selection_set(keep)
+
+    def _refresh_after_strategy_change(self):
+        self._reload_strategies()
+        if hasattr(self, "games_tree"):
+            self._reload_games()
+
+    def _add_strategy(self):
+        store = self.app.store
+        if len(store.get("strategies") or {}) >= 20:
+            messagebox.showinfo("已达上限", "最多 20 条策略。", parent=self)
+            return
+        dlg = StrategyDialog(self, self.app)
+        self.wait_window(dlg)
+        if not dlg.result:
+            return
+        name, spec = dlg.result
+        strategies = store.get("strategies") or {}
+        strategies[name] = spec
+        store["strategies"] = normalize_strategies(strategies)
+        self.app.persist()
+        self._refresh_after_strategy_change()
+
+    def _edit_strategy(self):
+        sel = self.strategy_tree.selection()
+        if not sel:
+            return
+        old = sel[0]
+        store = self.app.store
+        spec = (store.get("strategies") or {}).get(old)
+        dlg = StrategyDialog(self, self.app, old, spec)
+        self.wait_window(dlg)
+        if not dlg.result:
+            return
+        new, spec2 = dlg.result
+        strategies = store.get("strategies") or {}
+        if new != old:
+            strategies.pop(old, None)
+            targets = rename_strategy_refs(store.get("targets") or [], old, new)
+            store["targets"] = normalize_targets(targets)
+        strategies[new] = spec2
+        store["strategies"] = normalize_strategies(strategies)
+        self.app.persist()
+        self._refresh_after_strategy_change()
+
+    def _del_strategy(self):
+        sel = self.strategy_tree.selection()
+        if not sel:
+            return
+        name = sel[0]
+        store = self.app.store
+        refs = strategy_references(store.get("targets") or [], name)
+        if refs:
+            msg = f"策略「{name}」正被以下规则引用：\n" + "、".join(refs) + "\n\n删除后会把这些规则的策略引用清空（回落全局），继续？"
+        else:
+            msg = f"确定删除发送策略「{name}」？"
+        if not messagebox.askyesno("删除策略", msg, parent=self):
+            return
+        (store.get("strategies") or {}).pop(name, None)
+        targets = []
+        for item in store.get("targets") or []:
+            if not isinstance(item, dict):
+                targets.append(item)
+            elif item.get("strategy_ref") == name:
+                targets.append(dict(item, strategy_ref=""))
+            else:
+                targets.append(dict(item))
+        store["targets"] = normalize_targets(targets)
+        self.app.persist()
+        self._refresh_after_strategy_change()
+
+    def _preview_strategy(self):
+        sel = self.strategy_tree.selection()
+        if not sel:
+            self.lbl_preview.configure(text="请先在列表中选择一条策略")
+            return
+        name = sel[0]
+        spec = (self.app.store.get("strategies") or {}).get(name)
+        code = self.var_preview_code.get().strip() or "ASPIRINE"
+        base_interval = int(self.app.var_delay.get() or 20)
+        plan = describe_plan(spec or {}, code, base_interval, 0)
+        self.lbl_preview.configure(text=f"预计 {plan['planned_seconds']:.2f} 秒 / {plan['chars']} 字 / 重试 {plan['retries']} 次")
 
     # -- 数据 ---------------------------------------------------------------
     def _page_data(self, nb):
