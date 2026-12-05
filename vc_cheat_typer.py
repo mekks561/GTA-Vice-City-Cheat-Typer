@@ -162,6 +162,7 @@ from vcct.core.strategy import (  # noqa: F401
     plan_send,
     resolve_strategy,
     should_retry,
+    validate_strategy_spec,
 )
 from vcct.core.targets import (  # noqa: F401
     evaluate_targets,
@@ -604,6 +605,117 @@ class GameRuleDialog(tk.Toplevel):
             messagebox.showwarning("规则未通过校验", "\n".join(errors), parent=self)
             return
         self.result = normalize_targets([rule])[0]
+        self.destroy()
+
+
+# ----------------------------------------------------------------------------
+# 2.0 具名发送策略编辑对话框
+# ----------------------------------------------------------------------------
+class StrategyDialog(tk.Toplevel):
+    """具名发送策略编辑弹窗（store["strategies"] 的 name -> spec）。"""
+
+    def __init__(self, master, app: "CheatApp", old_name: str = "", spec: dict | None = None):
+        super().__init__(master)
+        self.app = app
+        self.old_name = old_name
+        self.result: tuple[str, dict] | None = None
+        spec = spec or {}
+        self.title("编辑发送策略" if old_name else "添加发送策略")
+        self.resizable(False, False)
+        self.transient(master)
+        bind_dialog_keys(self)
+        self.configure(bg="#f5f6f8")
+        self.grab_set()
+
+        body = tk.Frame(self, bg="#ffffff", padx=20, pady=16)
+        body.pack(fill="both", expand=True, padx=12, pady=12)
+        body.columnconfigure(1, weight=1)
+
+        def _text(value):
+            return "" if value is None else str(value)
+
+        self.var_name = tk.StringVar(value=old_name)
+        self.var_kind = tk.StringVar(value=str(spec.get("kind") or "fixed"))
+        self.var_interval = tk.StringVar(value=_text(spec.get("interval_ms")))
+        self.var_hold = tk.StringVar(value=_text(spec.get("hold_ms")))
+        self.var_pre = tk.StringVar(value=_text(spec.get("pre_delay_ms")))
+        self.var_retries = tk.StringVar(value=_text(spec.get("retries") or 0))
+
+        rows = [
+            ("策略名称", tk.Entry(body, textvariable=self.var_name, font=("Microsoft YaHei UI", 10))),
+            ("类型", ttk.Combobox(body, textvariable=self.var_kind, state="readonly", values=["fixed", "adaptive", "burst"], width=10)),
+            ("每字间隔 (ms)", ttk.Spinbox(body, textvariable=self.var_interval, from_=10, to=300, increment=5)),
+            ("按住时长 (ms)", ttk.Spinbox(body, textvariable=self.var_hold, from_=0, to=200, increment=2)),
+            ("前置延迟 (ms)", ttk.Spinbox(body, textvariable=self.var_pre, from_=0, to=2000, increment=20)),
+        ]
+        for i, (label, widget) in enumerate(rows):
+            tk.Label(body, text=label, bg="#ffffff", fg="#374151", font=("Microsoft YaHei UI", 10)).grid(
+                row=i, column=0, sticky="w", pady=6, padx=(0, 12)
+            )
+            widget.grid(row=i, column=1, sticky="ew", pady=6, ipady=3)
+        self.combo_kind = rows[1][1]
+
+        self.spin_retries = ttk.Spinbox(body, textvariable=self.var_retries, from_=0, to=3, increment=1)
+        row = len(rows)
+        tk.Label(body, text="重试次数", bg="#ffffff", fg="#374151", font=("Microsoft YaHei UI", 10)).grid(
+            row=row, column=0, sticky="w", pady=6, padx=(0, 12)
+        )
+        self.spin_retries.grid(row=row, column=1, sticky="ew", pady=6, ipady=3)
+        self.combo_kind.bind("<<ComboboxSelected>>", lambda _event: self._sync_retries_state())
+
+        tk.Label(
+            body,
+            text=(
+                "留空 = 跟随全局设置；填了才覆盖。\n"
+                "fixed = 固定间隔；burst = 尽快发出；adaptive = 丢字时自动加长间隔并重试（重试仅对此类型生效）。"
+            ),
+            bg="#ffffff",
+            fg="#6b7280",
+            justify="left",
+            font=("Microsoft YaHei UI", 9),
+        ).grid(row=row + 1, column=0, columnspan=2, sticky="w", pady=(10, 0))
+
+        btns = tk.Frame(self, bg="#f5f6f8")
+        btns.pack(fill="x", padx=12, pady=(0, 12))
+        ttk.Button(btns, text="确定", style="Accent.TButton", command=self._ok).pack(side="right")
+        ttk.Button(btns, text="取消", command=self.destroy).pack(side="right", padx=(0, 8))
+        self._sync_retries_state()
+        self.update_idletasks()
+        self.geometry(f"+{master.winfo_rootx() + 80}+{master.winfo_rooty() + 80}")
+
+    def _sync_retries_state(self):
+        adaptive = self.var_kind.get().strip() == "adaptive"
+        self.spin_retries.configure(state="normal" if adaptive else "disabled")
+
+    def _to_int(self, var):
+        text = str(var.get()).strip()
+        if text == "":
+            return None
+        return int(text)
+
+    def _ok(self):
+        try:
+            interval = self._to_int(self.var_interval)
+            hold = self._to_int(self.var_hold)
+            pre = self._to_int(self.var_pre)
+            retries = self._to_int(self.var_retries) or 0
+        except ValueError:
+            messagebox.showwarning("数值格式不对", "间隔/按住/前置延迟必须是整数，或留空。")
+            return
+        kind = self.var_kind.get().strip() or "fixed"
+        spec = {
+            "kind": kind,
+            "interval_ms": interval,
+            "hold_ms": hold,
+            "pre_delay_ms": pre,
+            "retries": retries if kind == "adaptive" else 0,
+        }
+        name = self.var_name.get().strip()
+        errors = validate_strategy_spec(name, spec, self.app.store.get("strategies") or {}, self.old_name)
+        if errors:
+            messagebox.showwarning("策略未通过校验", "\n".join(errors), parent=self)
+            return
+        self.result = (name, normalize_strategy(spec))
         self.destroy()
 
 
