@@ -133,3 +133,65 @@ def describe_plan(strategy: dict, code: str, base_interval: int, base_pre: int) 
         "chars": len(p.code),
         "retries": normalize_strategy(strategy)["retries"],
     }
+
+
+def _append_range_error(errors: list[str], spec: dict, key: str, lo: int, hi: int, label: str, unit: str) -> None:
+    """直接检查原始 spec 的数值（不经过 normalize，否则越界会被 clamp 掩盖）。"""
+    if key not in spec or spec[key] is None or spec[key] == "":
+        return
+    try:
+        value = int(spec[key])
+    except (TypeError, ValueError):
+        errors.append(f"{label}必须是整数")
+        return
+    if not lo <= value <= hi:
+        errors.append(f"{label}必须在 {lo}–{hi} {unit}之间")
+
+
+def validate_strategy_spec(name, spec, existing, old_name: str = "") -> list[str]:
+    """校验一条待保存的策略，返回中文错误列表（空列表 = 合法，纯函数）。
+
+    注意：这里刻意直接读取传入的 `spec`，而不是先 `normalize_strategy`，
+    因为归一化会把越界值 clamp 到合法区间，导致越界永远检测不出来。
+    """
+    errors: list[str] = []
+    spec = spec if isinstance(spec, dict) else {}
+    existing = existing if isinstance(existing, dict) else {}
+
+    key = str(name or "").strip()
+    if not key:
+        errors.append("请填写策略名称")
+    elif key != old_name and key in existing:
+        errors.append(f"策略「{key}」已存在")
+
+    _append_range_error(errors, spec, "interval_ms", 10, 300, "发送间隔", "ms")
+    _append_range_error(errors, spec, "hold_ms", 0, 200, "按键保持时间", "ms")
+    _append_range_error(errors, spec, "pre_delay_ms", 0, 2000, "前置延迟", "ms")
+    _append_range_error(errors, spec, "retries", 0, 3, "重试次数", "次")
+
+    return errors
+
+
+def rename_strategy_refs(targets, old: str, new: str) -> list[dict]:
+    """把目标规则里 `strategy_ref == old` 的条目改名，返回新列表（不改原 dict）。"""
+    items = targets if isinstance(targets, list) else []
+    if not old or old == new:
+        return [dict(item) if isinstance(item, dict) else item for item in items]
+    out: list[dict] = []
+    for item in items:
+        if isinstance(item, dict) and item.get("strategy_ref") == old:
+            out.append(dict(item, strategy_ref=new))
+        else:
+            out.append(dict(item) if isinstance(item, dict) else item)
+    return out
+
+
+def strategy_references(targets, name: str) -> list[str]:
+    """返回引用了策略 `name` 的规则名列表（纯函数）。"""
+    if not name:
+        return []
+    out: list[str] = []
+    for item in targets if isinstance(targets, list) else []:
+        if isinstance(item, dict) and item.get("strategy_ref") == name:
+            out.append(item.get("name"))
+    return out

@@ -61,8 +61,11 @@ from .strategy import (
     normalize_strategies,
     normalize_strategy,
     plan_send,
+    rename_strategy_refs,
     resolve_strategy,
     should_retry,
+    strategy_references,
+    validate_strategy_spec,
 )
 from .hooks import HookBus, HookEvent, make_log_hook, make_switch_window_hook
 
@@ -153,8 +156,11 @@ __all__ = [
     "normalize_strategies",
     "normalize_strategy",
     "plan_send",
+    "rename_strategy_refs",
     "resolve_strategy",
     "should_retry",
+    "strategy_references",
+    "validate_strategy_spec",
     "HookBus",
     "HookEvent",
     "make_log_hook",
