@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 
 APP_NAME = "VC-Cheat-Typer"
-APP_VER = "2.3.0"
+APP_VER = "2.4.0"
 IS_WIN = os.name == "nt"
 
 
