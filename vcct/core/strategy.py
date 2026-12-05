@@ -193,5 +193,5 @@ def strategy_references(targets, name: str) -> list[str]:
     out: list[str] = []
     for item in targets if isinstance(targets, list) else []:
         if isinstance(item, dict) and item.get("strategy_ref") == name:
-            out.append(item.get("name"))
+            out.append(str(item.get("name") or ""))
     return out
