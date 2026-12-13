@@ -28,7 +28,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["vcct", "vcct.core", "vcct.ui"]
+packages = ["vcct", "vcct.core", "vcct.ui", "vcct.winapi"]
 
 [tool.ruff]
 line-length = 140
