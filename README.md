@@ -133,7 +133,7 @@ vcct/
 │   ├── shell.py       NovaShell 骨架
 │   └── commands.py    命令注册表 + Ctrl+K 面板
 ├── paths.py / i18n.py / cli.py / tray.py / ... （2.0~2.1，未改动）
-└── const.py / winapi.py / sender.py / hotkeys.py / store.py / packs.py ...
+└── const.py / winapi/ / sender.py / hotkeys.py / store.py / packs.py ...
 vc_cheat_typer.py   UI 壳：只新增「主题注入 + 外壳挂载 + Ctrl+K 绑定 + 设置项」
 ```
 

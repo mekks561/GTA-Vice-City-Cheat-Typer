@@ -37,7 +37,7 @@
 │  vcct/packs.py(秘籍包) · vcct/importer.py(文本导入) · vcct/templates.py  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 能力层                                                                 │
-│  vcct/sender.py(可中断打字引擎，纯注入)  vcct/winapi.py(SendInput/窗口/  │
+│  vcct/sender.py(可中断打字引擎，纯注入)  vcct/winapi/(SendInput/窗口/    │
 │  提权/IME/探针/DPI)  vcct/tray.py(托盘线程)  vcct/i18n.py               │
 ├──────────────────────────────────────────────────────────────────────┤
 │ 数据层                                                                 │

@@ -16,7 +16,8 @@ vcct/
 │   ├── components.py  声明式组件
 │   ├── shell.py       NovaShell 骨架
 │   └── commands.py    命令注册表 + Ctrl+K 面板
-├── const.py / winapi.py / hotkeys.py / sender.py / store.py / packs.py
+├── winapi/        # bindings / keyboard / window / ime / probe / privilege
+├── const.py / hotkeys.py / sender.py / store.py / packs.py
 ├── loggingx.py / templates.py / importer.py / paths.py / i18n.py
 ├── tray.py / cli.py
 └── vc_cheat_typer.py（仓库根，UI 壳）
@@ -33,7 +34,7 @@ import、PyInstaller spec 与 CLI（路线图风险 R2.0.1）。
 2. **`core` 新模块不得直接调用 Win32**（不得 `import ctypes` / `windll` / `winapi`）。
    平台能力一律通过注入函数传入（见 `hooks.make_switch_window_hook`）。
 3. **UI 不得直接调 `SendInput`**：一律走 `vcct.sender.type_text` + 注入的
-   `send_key` / `lookup_vk`；所有 Win32 调用集中在 `winapi.py`。
+   `send_key` / `lookup_vk`；所有 Win32 调用集中在 `vcct/winapi/`（bindings/keyboard/window/ime/privilege/probe）。
 
 `tests/test_v2_core.py::TestCoreBoundary` 用 AST 守住前两条，CI 每次跑。
 2.2 追加第四条（由 `tests/test_v2_2.py` 守住）：

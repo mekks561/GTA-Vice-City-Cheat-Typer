@@ -62,7 +62,7 @@ reportMissingModuleSource = "none"
 [tool.coverage.run]
 branch = true
 source = ["vcct"]
-omit = ["vcct/ui/*", "vcct/winapi.py", "vcct/tray.py"]
+omit = ["vcct/ui/*", "vcct/winapi/*", "vcct/tray.py"]
 
 [tool.coverage.report]
 show_missing = true
