@@ -28,7 +28,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["vcct", "vcct.core", "vcct.ui", "vcct.winapi"]
+packages = ["vcct", "vcct.core", "vcct.ui", "vcct.winapi", "vcct.store"]
 
 [tool.ruff]
 line-length = 140
@@ -55,7 +55,7 @@ skip-magic-trailing-comma = true
 [tool.pyright]
 pythonVersion = "3.10"
 typeCheckingMode = "basic"
-include = ["vcct/core", "vcct/schema.py", "vcct/store.py", "vcct/packs.py", "vcct/importer.py"]
+include = ["vcct/core", "vcct/schema.py", "vcct/store", "vcct/packs.py", "vcct/importer.py"]
 exclude = ["tests", "build", "dist"]
 reportMissingModuleSource = "none"
 

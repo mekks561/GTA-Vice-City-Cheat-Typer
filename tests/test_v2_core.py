@@ -36,8 +36,12 @@ class TestCoreBoundary(unittest.TestCase):
         for name in sorted(os.listdir(d)):
             if name.endswith(".py"):
                 files.append(os.path.join(d, name))
-        for mod in ("const", "sender", "store", "packs", "loggingx", "templates"):
+        for mod in ("const", "sender", "packs", "loggingx", "templates"):
             files.append(os.path.join(ROOT, "vcct", mod + ".py"))
+        store_dir = os.path.join(ROOT, "vcct", "store")
+        for name in sorted(os.listdir(store_dir)):
+            if name.endswith(".py"):
+                files.append(os.path.join(store_dir, name))
         return files
 
     def test_no_tkinter_in_core_or_implementation(self):
