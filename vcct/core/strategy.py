@@ -195,3 +195,36 @@ def strategy_references(targets, name: str) -> list[str]:
         if isinstance(item, dict) and item.get("strategy_ref") == name:
             out.append(str(item.get("name") or ""))
     return out
+
+
+def profile_strategy_references(profiles, name: str) -> list[str]:
+    """跨所有方案统计引用了策略 `name` 的秘籍名（纯函数）。"""
+    out: list[str] = []
+    for prof in profiles if isinstance(profiles, list) else []:
+        if isinstance(prof, dict):
+            out.extend(strategy_references(prof.get("cheats"), name))
+    return out
+
+
+def rename_profile_strategy_refs(profiles, old: str, new: str) -> None:
+    """策略改名：就地同步所有方案里秘籍的 `strategy_ref`。
+
+    主界面持有 `prof["cheats"]` 的列表引用，因此必须改切片而不是重新赋值，
+    否则界面仍指向旧列表，改动会静默失效。
+    """
+    for prof in profiles if isinstance(profiles, list) else []:
+        if isinstance(prof, dict):
+            cheats = prof.setdefault("cheats", [])
+            cheats[:] = rename_strategy_refs(cheats, old, new)
+
+
+def clear_profile_strategy_refs(profiles, name: str) -> None:
+    """策略删除：就地清掉所有方案里指向 `name` 的秘籍引用（回落全局）。"""
+    for prof in profiles if isinstance(profiles, list) else []:
+        if not isinstance(prof, dict):
+            continue
+        cheats = prof.setdefault("cheats", [])
+        cheats[:] = [
+            {k: v for k, v in c.items() if k != "strategy_ref"} if isinstance(c, dict) and c.get("strategy_ref") == name else c
+            for c in cheats
+        ]

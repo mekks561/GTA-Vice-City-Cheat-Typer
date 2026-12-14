@@ -158,10 +158,13 @@ from vcct.templates import (  # noqa: F401
 
 # 2.0：通用输入平台能力（纯逻辑，零 tkinter）
 from vcct.core.strategy import (  # noqa: F401
+    clear_profile_strategy_refs,
     describe_plan,
     normalize_strategy,
     normalize_strategies,
     plan_send,
+    profile_strategy_references,
+    rename_profile_strategy_refs,
     rename_strategy_refs,
     resolve_strategy,
     should_retry,
@@ -393,6 +396,9 @@ class CheatDialog(tk.Toplevel):
         self.var_hot = tk.StringVar(value=self.hotkey or "（未绑定）")
         self.var_group = tk.StringVar(value=self.cheat.get("group", "自定义"))
         self.var_note = tk.StringVar(value=self.cheat.get("note", ""))
+        # 单条秘籍可绑定具名策略（此前只有目标规则能引用，秘籍级只能改 JSON）
+        strategies = ["(跟随规则/全局)"] + sorted((app.store.get("strategies") or {}).keys())
+        self.var_strategy = tk.StringVar(value=self.cheat.get("strategy_ref") or "(跟随规则/全局)")
 
         rows = [
             ("名称", tk.Entry(body, textvariable=self.var_name, font=("Microsoft YaHei UI", 10))),
@@ -442,6 +448,22 @@ class CheatDialog(tk.Toplevel):
         tk.Label(spd, text="ms / 字", bg="#ffffff", fg="#6b7280", font=("Microsoft YaHei UI", 9)).pack(side="left", padx=(6, 0))
         ttk.Checkbutton(spd, text="跟随全局", variable=self.var_follow, command=self._sync_interval).pack(side="left", padx=(12, 0))
         self._sync_interval()
+
+        # 具名策略引用：策略内的间隔优先于上方单条间隔，未设置间隔时才回落到这里
+        row_t = row_s + 1
+        tk.Label(body, text="发送策略", bg="#ffffff", fg="#374151", font=("Microsoft YaHei UI", 10)).grid(
+            row=row_t, column=0, sticky="w", pady=7, padx=(0, 12)
+        )
+        ttk.Combobox(body, textvariable=self.var_strategy, state="readonly", values=strategies).grid(
+            row=row_t, column=1, sticky="ew", pady=7, ipady=3
+        )
+        tk.Label(
+            body,
+            text="策略在「设置 → 发送策略」里维护；不选则跟随目标规则，无规则时跟随全局。",
+            bg="#ffffff",
+            fg="#9aa3ae",
+            font=("Microsoft YaHei UI", 9),
+        ).grid(row=row_t + 1, column=1, sticky="w")
 
         bar = tk.Frame(self, bg="#ffffff")
         bar.pack(fill="x", padx=12, pady=(0, 12))
@@ -512,10 +534,12 @@ class CheatDialog(tk.Toplevel):
             "game": str(self.cheat.get("game") or ""),
             "source_pack": str(self.cheat.get("source_pack") or ""),
         }
-        # 2.0 策略覆盖：编辑名称/热键时不能把策略洗掉
-        for key in ("strategy", "strategy_ref"):
-            if self.cheat.get(key):
-                self.result[key] = self.cheat[key]
+        # 2.0 策略覆盖：内联策略继续透传；具名引用以界面选择为准（选「跟随」即清除）
+        if self.cheat.get("strategy"):
+            self.result["strategy"] = self.cheat["strategy"]
+        chosen = self.var_strategy.get().strip()
+        if chosen and chosen != "(跟随规则/全局)":
+            self.result["strategy_ref"] = chosen
         self.destroy()
 
 
@@ -1203,6 +1227,8 @@ class SettingsDialog(tk.Toplevel):
             strategies.pop(old, None)
             targets = rename_strategy_refs(store.get("targets") or [], old, new)
             store["targets"] = normalize_targets(targets)
+            # 秘籍也能引用具名策略，改名必须同步，否则静默回落全局
+            rename_profile_strategy_refs(store.get("profiles"), old, new)
         strategies[new] = spec2
         store["strategies"] = normalize_strategies(strategies)
         self.app.persist()
@@ -1214,9 +1240,11 @@ class SettingsDialog(tk.Toplevel):
             return
         name = sel[0]
         store = self.app.store
-        refs = strategy_references(store.get("targets") or [], name)
+        rule_refs = strategy_references(store.get("targets") or [], name)
+        cheat_refs = profile_strategy_references(store.get("profiles"), name)
+        refs = rule_refs + cheat_refs
         if refs:
-            msg = f"策略「{name}」正被以下规则引用：\n" + "、".join(refs) + "\n\n删除后会把这些规则的策略引用清空（回落全局），继续？"
+            msg = f"策略「{name}」正被以下规则/秘籍引用：\n" + "、".join(refs) + "\n\n删除后会把这些引用清空（回落全局），继续？"
         else:
             msg = f"确定删除发送策略「{name}」？"
         if not messagebox.askyesno("删除策略", msg, parent=self):
@@ -1231,6 +1259,7 @@ class SettingsDialog(tk.Toplevel):
             else:
                 targets.append(dict(item))
         store["targets"] = normalize_targets(targets)
+        clear_profile_strategy_refs(store.get("profiles"), name)
         self.app.persist()
         self._refresh_after_strategy_change()
 
