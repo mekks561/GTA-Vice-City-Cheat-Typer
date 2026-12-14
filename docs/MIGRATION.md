@@ -1,6 +1,6 @@
 # 配置迁移说明（v1 → v2 → v3）
 
-> 适用：VC-Cheat-Typer v1.9｜实现：`vcct/store.py` 的 `migrate_store()` 及其逐级函数
+> 适用：VC-Cheat-Typer v1.9｜实现：`vcct/store/migrate.py` 的 `migrate_store()` 及其逐级函数
 
 ## 1. 版本矩阵
 

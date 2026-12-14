@@ -8,6 +8,7 @@
 #   .\build.ps1 -Python "...\Python310\python.exe" -RuffPython "...\python.exe"
 #   .\build.ps1 -OneDir          # also build the onedir distribution (+ zip)
 #   .\build.ps1 -EnableUPX       # opt-in UPX compression (risky, see note below)
+#   .\build.ps1 -KeepBackups 5   # keep N timestamped backups per artifact (default 2, -1 = keep all)
 #
 # By default this script NEVER modifies source files. -SyncFromTag is opt-in.
 # unittest/PyInstaller need a Python WITH tkinter; ruff may be in another
@@ -21,7 +22,8 @@ param(
     [switch]$SkipVerify,
     [switch]$SyncFromTag,
     [switch]$OneDir,
-    [switch]$EnableUPX
+    [switch]$EnableUPX,
+    [int]$KeepBackups = 2
 )
 
 $ErrorActionPreference = "Stop"
@@ -220,6 +222,33 @@ VSVersionInfo(
     [IO.File]::WriteAllText($sbomPath, ($sbom | ConvertTo-Json -Depth 8),
                             (New-Object Text.UTF8Encoding($false)))
     Write-Host "    $sbomPath" -ForegroundColor Green
+
+    # Prune timestamped backups. The build itself only ever moves old artifacts
+    # aside (never deletes), so this is the single place that removes files.
+    # A locked file is kept with a warning instead of failing the build.
+    if ($KeepBackups -ge 0) {
+        $backupPatterns = @(
+            "VC-Cheat-Typer.exe.previous-*",
+            "VC-Cheat-Typer-cli.exe.previous-*",
+            "VC-Cheat-Typer-onedir-*.zip.previous-*"
+        )
+        $pruned = 0
+        foreach ($pattern in $backupPatterns) {
+            $stale = Get-ChildItem -LiteralPath $distDir -Filter $pattern -File -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -Skip $KeepBackups
+            foreach ($f in $stale) {
+                try {
+                    Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+                    $pruned++
+                } catch {
+                    Write-Warning "kept backup (cannot delete): $($f.Name)"
+                }
+            }
+        }
+        if ($pruned -gt 0) {
+            Write-Host "    pruned $pruned old backup(s), kept newest $KeepBackups per artifact" -ForegroundColor Gray
+        }
+    }
 
     Write-Host ""
     Write-Host "Verify with Git Bash:  sha256sum -c dist/VC-Cheat-Typer-SHA256.txt" -ForegroundColor Gray

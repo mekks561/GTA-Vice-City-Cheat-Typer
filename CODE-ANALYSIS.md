@@ -59,9 +59,9 @@
 |---|---:|---|---|
 | `vcct/const.py` | 58 | `DEFAULT_SETTINGS` / `PRESETS` / `C` / `PAUSE_ID` | 全局默认值、配色、虚拟热键 id |
 | `vcct/paths.py` | 109 | `data_path` / `set_data_mode` / `copy_config_to` / `describe` | 便携 vs `%APPDATA%` 双数据目录、可写性探测 |
-| `vcct/store.py` | 521 | `load_store` / `save_store` / `normalize_store` / `migrate_*` / `parse_bundle` | v1→v3 迁移、白名单归一化、备份/隔离、v2 导出 |
+| `vcct/store/` | 590 | `load_store` / `save_store` / `normalize_store` / `migrate_*` / `parse_bundle` | v1→v3 迁移、白名单归一化、备份/隔离、v2 导出（defaults / migrate / normalize / bundle / query） |
 | `vcct/loggingx.py` | 106 | `append_log` / `install_crash_hooks` / `log_file` | 1 MB × 3 轮转、`sys.excepthook`/`threading.excepthook` |
-| `vcct/winapi.py` | 559 | `send_key` / `vk_for_char` / `ImeGuard` / `find_game_window` / `raw_char_probe` / `process_elevated` | 全部 Win32 封装与探测 |
+| `vcct/winapi/` | 724 | `send_key` / `vk_for_char` / `ImeGuard` / `find_game_window` / `raw_char_probe` / `process_elevated` | 全部 Win32 封装与探测（bindings / keyboard / window / ime / privilege / probe） |
 | `vcct/sender.py` | 145 | `SendParams` / `type_text` / `SendCancelled` / `SendError` | 可中断、可注入、无残留按键的打字循环 |
 | `vcct/hotkeys.py` | 208 | `HotkeyEngine` / `build_bindings` / `candidate_combos` / `pick_free_combo` | 专用消息泵线程注册全局热键、冲突检测与改键 |
 | `vcct/tray.py` | 301 | `TrayIcon` / `_NOTIFYICONDATAW` | 独立线程 + 隐藏窗口 + 弹出菜单 + Explorer 重启自愈 |
@@ -267,13 +267,13 @@ persist()（GUI 每次修改/发送统计/历史都调用）
 
 | 主题 | 实现要点 | 位置 |
 |---|---|---|
-| 按键注入 | 扫描码而非 VK，单键单次 `SendInput`，失败带 `last_error` | `winapi.py:241-261` |
+| 按键注入 | 扫描码而非 VK，单键单次 `SendInput`，失败带 `last_error` | `winapi/keyboard.py` |
 | 帧率适配 | `hold` 必须大于游戏帧间隔；默认取 `interval/2` 夹 8~60ms | `sender.py:62-64` |
 | 可中断性 | 所有睡眠按 ≤20ms 切片，每片前检查 `stop`；`pre_delay` 同样可中断 | `sender.py:104-115` |
-| 无残留键 | 抬起放 `finally`；`release_modifiers` 三处兜底 | `sender.py:167-183`、`winapi.py:268-278` |
-| UIPI 识别 | 令牌提权对比；发送前实时复核，避免 UI 3s 缓存过期 | `winapi.py:604-641`、`vc_cheat_typer.py:2177-2187` |
+| 无残留键 | 抬起放 `finally`；`release_modifiers` 三处兜底 | `sender.py:167-183`、`winapi/keyboard.py` |
+| UIPI 识别 | 令牌提权对比；发送前实时复核，避免 UI 3s 缓存过期 | `winapi/privilege.py`、`vc_cheat_typer.py:2177-2187` |
 | 前台校验 | 游戏窗口自动命中优先于关键字；测试窗口 `test_hwnd` 豁免 | `vc_cheat_typer.py:2608-2616` |
-| IME 吞字 | `ImmGetContext/ImmAssociateContext` 临时摘除并恢复 | `winapi.py:392-418` |
+| IME 吞字 | `ImmGetContext/ImmAssociateContext` 临时摘除并恢复 | `winapi/ime.py` |
 | 热键安全池 | F1–F24 裸键安全，避开 F12；其余必须带修饰键 | `hotkeys.py:67-75`、`200-216` |
 | 单实例 | 命名互斥体 + `ERROR_ALREADY_EXISTS`，避免抢同一批全局热键 | `vc_cheat_typer.py:3921-3929` |
 | 主题 | 令牌 + `apply_theme` 原地改 `const.C` + WCAG 对比度自检 | `ui/theme.py:57-115` |

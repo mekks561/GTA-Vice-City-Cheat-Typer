@@ -52,7 +52,7 @@ import、PyInstaller spec 与 CLI（路线图风险 R2.0.1）。
 - 不读写游戏内存、**不联网**、不支持联机 / 反作弊环境。
 
 新增字段一律可选：缺省 = 旧行为。允许"程序新 + 配置旧"，不允许"程序旧 + 配置新"
-静默降级。配置版本目前 v3，迁移链在 `vcct/store.py::migrate_store`（纯函数、不碰磁盘）。
+静默降级。配置版本目前 v3，迁移链在 `vcct/store/migrate.py::migrate_store`（纯函数、不碰磁盘）。
 
 ## 4. 本地开发
 
