@@ -19,7 +19,7 @@ vcct/
 ├── winapi/        # bindings / keyboard / window / ime / probe / privilege
 ├── const.py / hotkeys.py / sender.py / store/ / packs.py
 ├── loggingx.py / templates.py / importer.py / paths.py / i18n.py
-├── tray.py / cli.py
+├── tray.py / cli/
 └── vc_cheat_typer.py（仓库根，UI 壳）
 ```
 

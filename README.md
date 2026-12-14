@@ -452,7 +452,7 @@ vc-cheats/
 ├── vcct/ui/           2.2 Nova UI（theme/components/shell/commands，零第三方依赖）
 ├── vcct/paths.py      2.1 数据目录（portable / userdata）
 ├── vcct/i18n.py       2.1 中英表驱动文案
-├── vcct/cli.py        2.0 命令行入口
+├── vcct/cli/          2.0 命令行入口（common/info/rules/packs/send/parser/runner）
 ├── cli_entry.py       2.1 控制台 CLI 产物入口
 ├── run.bat            启动器（找 pythonw 后台运行）
 ├── build.ps1          一键构建（单测 + ruff + PyInstaller + SHA256）

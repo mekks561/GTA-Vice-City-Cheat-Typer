@@ -108,7 +108,7 @@ class TestPackDiff(unittest.TestCase):
         try:
             fake_store = {"active_profile": "默认", "profiles": [{"name": "默认", "cheats": []}], "settings": {}}
             buf = io.StringIO()
-            with mock.patch("vcct.cli.load_store", return_value=fake_store):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake_store):
                 with mock.patch("sys.stdout", buf):
                     code = cmd_pack_diff(_FakeArgs(file=path, profile=None))
             self.assertEqual(code, 0)
@@ -126,7 +126,7 @@ class TestPackImport(unittest.TestCase):
         try:
             fake_store = {"active_profile": "默认", "profiles": [{"name": "默认", "cheats": []}], "settings": {}}
             save_mock = mock.Mock()
-            with mock.patch("vcct.cli.load_store", return_value=fake_store):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake_store):
                 with mock.patch("vcct.store.save_store", save_mock):
                     code = cmd_pack_import(_FakeArgs(file=path, profile=None, no_overwrite=False, avoid_hotkeys=False, dry_run=True))
             self.assertEqual(code, 0)
@@ -146,7 +146,7 @@ class TestPackImport(unittest.TestCase):
             def _capture(s):
                 saved.append(s)
 
-            with mock.patch("vcct.cli.load_store", return_value=fake_store):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake_store):
                 with mock.patch("vcct.store.save_store", _capture):
                     code = cmd_pack_import(_FakeArgs(file=path, profile=None, no_overwrite=False, avoid_hotkeys=False, dry_run=False))
             self.assertEqual(code, 0)
@@ -182,7 +182,7 @@ class TestStrategiesCli(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
             out_path = f.name
         try:
-            with mock.patch("vcct.cli.load_store", return_value=fake):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
                 code = cmd_strategies_export(_FakeArgs(file=out_path))
             self.assertEqual(code, 0)
             with open(out_path, "r", encoding="utf-8") as fh:
@@ -221,8 +221,8 @@ class TestStrategiesCli(unittest.TestCase):
             self._make_strat_file(path, {"快速连发": {"kind": "burst", "interval_ms": 50}})
             fake = self._fake_store(strategies={"已有策略": {"kind": "fixed"}})
             save_mock = mock.Mock()
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", save_mock):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", save_mock):
                     code = cmd_strategies_import(_FakeArgs(
                         file=path, replace=False, dry_run=True))
             self.assertEqual(code, 0)
@@ -240,8 +240,8 @@ class TestStrategiesCli(unittest.TestCase):
             })
             fake = self._fake_store(strategies={"快速连发": {"kind": "fixed", "interval_ms": 200}})
             saved = []
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", lambda s: saved.append(s)):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", lambda s: saved.append(s)):
                     code = cmd_strategies_import(_FakeArgs(
                         file=path, replace=False, dry_run=False))
             self.assertEqual(code, 0)
@@ -258,8 +258,8 @@ class TestStrategiesCli(unittest.TestCase):
             self._make_strat_file(path, {"新策略": {"kind": "adaptive", "interval_ms": 100}})
             fake = self._fake_store(strategies={"已有策略": {"kind": "fixed"}})
             saved = []
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", lambda s: saved.append(s)):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", lambda s: saved.append(s)):
                     code = cmd_strategies_import(_FakeArgs(
                         file=path, replace=True, dry_run=False))
             self.assertEqual(code, 0)
@@ -298,7 +298,7 @@ class TestTargetsCli(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
             out_path = f.name
         try:
-            with mock.patch("vcct.cli.load_store", return_value=fake):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
                 code = cmd_targets_export(_FakeArgs(file=out_path))
             self.assertEqual(code, 0)
             with open(out_path, "r", encoding="utf-8") as fh:
@@ -342,8 +342,8 @@ class TestTargetsCli(unittest.TestCase):
             ])
             fake = self._fake_store(targets=[{"name": "已有", "match_type": "exe", "pattern": "old.exe"}])
             save_mock = mock.Mock()
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", save_mock):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", save_mock):
                     code = cmd_targets_import(_FakeArgs(
                         file=path, replace=False, dry_run=True))
             self.assertEqual(code, 0)
@@ -361,8 +361,8 @@ class TestTargetsCli(unittest.TestCase):
             existing = [{"name": "已有", "match_type": "exe", "pattern": "old.exe"}]
             fake = self._fake_store(targets=existing)
             saved = []
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", lambda s: saved.append(s)):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", lambda s: saved.append(s)):
                     code = cmd_targets_import(_FakeArgs(
                         file=path, replace=False, dry_run=False))
             self.assertEqual(code, 0)
@@ -383,8 +383,8 @@ class TestTargetsCli(unittest.TestCase):
             existing = [{"name": "已有", "match_type": "exe", "pattern": "old.exe"}]
             fake = self._fake_store(targets=existing)
             saved = []
-            with mock.patch("vcct.cli.load_store", return_value=fake):
-                with mock.patch("vcct.cli.save_store", lambda s: saved.append(s)):
+            with mock.patch("vcct.cli.common.load_store", return_value=fake):
+                with mock.patch("vcct.cli.rules.save_store", lambda s: saved.append(s)):
                     code = cmd_targets_import(_FakeArgs(
                         file=path, replace=True, dry_run=False))
             self.assertEqual(code, 0)

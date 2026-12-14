@@ -14,7 +14,7 @@
 | 核心能力 | 全局热键触发 → 向游戏窗口注入键盘字符序列（秘籍代码），带前台校验、IME 规避、权限拦截识别 |
 | 技术栈 | Python ≥ 3.8；运行时零依赖（仅标准库 + `ctypes` 调 user32/kernel32/imm32） |
 | 版本 | `2.2.1`（`vcct/const.py`），配置 schema `STORE_VERSION = 3` |
-| 入口 | `vc_cheat_typer.py:main()`（GUI / 自检 / 诊断 / `--cli` 转发）；`vcct/cli.py:main()`（控制台脚本 `vcct`） |
+| 入口 | `vc_cheat_typer.py:main()`（GUI / 自检 / 诊断 / `--cli` 转发）；`vcct/cli/runner.py:main()`（控制台脚本 `vcct`） |
 | 代码规模 | 单体 3,946 行；包 3,690 行；测试 228 个用例 |
 | 质量闸门 | `.github/workflows/ci.yml`：ruff（仅主文件）+ `py_compile` + `unittest discover`，Windows × Python 3.10/3.12 |
 
@@ -69,7 +69,7 @@
 | `vcct/packs.py` | 254 | `make_pack` / `validate_pack` / `diff_pack` / `merge_pack` / `auto_avoid_hotkeys` | 秘籍包签名、校验、差异合并、热键避让 |
 | `vcct/importer.py` | 80 | `parse_pasted` | 粘贴文本 → 秘籍条目 |
 | `vcct/templates.py` | 117 | `TEMPLATE_NAMES` / `template_cheats` / `template_preset` | 4 套游戏模板（VC 经典/决定版/GTA3/SA） |
-| `vcct/cli.py` | 159 | `cmd_*` / `build_parser` | 7 个子命令；`send` 默认 dry-run |
+| `vcct/cli/` | 643 | `cmd_*` / `build_parser` | 7 个子命令；`send` 默认 dry-run（common/info/rules/packs/send/parser/runner） |
 | `vcct/core/strategy.py` | 103 | `SendStrategy` / `plan_send` / `should_retry` / `resolve_strategy` | fixed/burst/adaptive 三策略，纯函数 |
 | `vcct/core/targets.py` | 113 | `Target` / `evaluate_targets` / `resolve_target` / `targets_from_games` | exe/title/class 规则 → 方案/策略/IME/前台 |
 | `vcct/core/hooks.py` | 84 | `HookBus` / `make_switch_window_hook` | 前置可否决、后置必执行、异常隔离 |
@@ -140,7 +140,7 @@
 
 ### 3.7 CLI
 
-`vcct/cli.py`：`version / list / targets / strategies / pack info / send / export-v2`。`send` 默认只预演（打印计划参数），必须 `--execute` 才注入；复用 `resolve_target/resolve_strategy/plan_send/type_text`，因此 CLI 与 GUI 共享同一发送引擎（但注意 §6.1 的 GUI 侧断链）。
+`vcct/cli/`：`version / list / targets / strategies / pack info / send / export-v2`。`send` 默认只预演（打印计划参数），必须 `--execute` 才注入；复用 `resolve_target/resolve_strategy/plan_send/type_text`，因此 CLI 与 GUI 共享同一发送引擎（但注意 §6.1 的 GUI 侧断链）。
 
 ---
 
