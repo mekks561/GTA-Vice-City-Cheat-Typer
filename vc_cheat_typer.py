@@ -166,6 +166,7 @@ from vcct.core.strategy import (  # noqa: F401
     profile_strategy_references,
     rename_profile_strategy_refs,
     rename_strategy_refs,
+    resolve_send_strategy,
     resolve_strategy,
     should_retry,
     strategy_references,
@@ -3507,10 +3508,7 @@ class CheatApp:
         # 2.0 策略引擎：默认 fixed 且所有覆盖值为 None → 与 1.9.1 参数逐项一致
         # 策略表在 store 顶层（store["strategies"]），不随 settings 白名单持久化
         named = self.store.get("strategies") or {}
-        strategy = resolve_strategy(named, cheat)
-        ref = params.get("strategy_ref")
-        if ref and not cheat.get("strategy") and ref in named:
-            strategy = normalize_strategy(named[ref])  # 目标规则引用的具名策略
+        strategy = resolve_send_strategy(named, cheat, params.get("strategy_ref") or "")
         sp = plan_send(strategy, code, interval, params["pre"], params["uppercase"])
         t0 = time.perf_counter()
 

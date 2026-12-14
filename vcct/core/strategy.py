@@ -92,6 +92,18 @@ def resolve_strategy(named: dict | None, cheat: dict | None = None) -> dict:
     return normalize_strategy(None)
 
 
+def resolve_send_strategy(named, cheat=None, target_ref: str = "") -> dict:
+    """发送时最终策略：内联 > 秘籍引用 > 目标规则引用 > 全局默认（纯函数）。
+
+    目标规则的引用只在秘籍自己没指定策略时生效；否则规则会把秘籍级覆盖盖掉。
+    """
+    cheat = cheat if isinstance(cheat, dict) else {}
+    strategy = resolve_strategy(named, cheat)
+    if target_ref and not cheat.get("strategy") and not cheat.get("strategy_ref") and isinstance(named, dict) and target_ref in named:
+        return normalize_strategy(named[target_ref])
+    return strategy
+
+
 def plan_send(strategy: dict, code: str, base_interval: int, base_pre: int, uppercase: bool = False, attempt: int = 0) -> SendParams:
     """把策略 + 现有参数合成 `SendParams`（纯函数，不碰键盘）。
 

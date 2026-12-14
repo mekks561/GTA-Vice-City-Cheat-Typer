@@ -16,6 +16,7 @@ from vcct.core.strategy import (  # noqa: E402
     profile_strategy_references,
     rename_profile_strategy_refs,
     rename_strategy_refs,
+    resolve_send_strategy,
     resolve_strategy,
     strategy_references,
     validate_strategy_spec,
@@ -153,6 +154,39 @@ class TestProfileStrategyRefs(unittest.TestCase):
     def test_references_span_profiles(self):
         self.assertEqual(profile_strategy_references(self.profiles, "fast"), ["满血", "坦克"])
         self.assertEqual(profile_strategy_references(self.profiles, "不存在"), [])
+
+
+class TestSendStrategyPriority(unittest.TestCase):
+    """发送时的最终策略：内联 > 秘籍引用 > 目标规则引用 > 全局默认。"""
+
+    def setUp(self):
+        self.named = {
+            "cheat-fast": {"kind": "burst", "interval_ms": 20},
+            "rule-slow": {"kind": "fixed", "interval_ms": 150},
+        }
+
+    def test_cheat_ref_beats_target_ref(self):
+        cheat = {"code": "ASPIRINE", "strategy_ref": "cheat-fast"}
+        resolved = resolve_send_strategy(self.named, cheat, "rule-slow")
+        self.assertEqual(resolved["kind"], "burst")
+        self.assertEqual(resolved["interval_ms"], 20)
+
+    def test_target_ref_used_when_cheat_has_none(self):
+        resolved = resolve_send_strategy(self.named, {"code": "ASPIRINE"}, "rule-slow")
+        self.assertEqual(resolved["interval_ms"], 150)
+
+    def test_inline_beats_both(self):
+        cheat = {"code": "ASPIRINE", "strategy_ref": "cheat-fast", "strategy": {"kind": "fixed", "interval_ms": 99}}
+        resolved = resolve_send_strategy(self.named, cheat, "rule-slow")
+        self.assertEqual(resolved["interval_ms"], 99)
+
+    def test_unknown_target_ref_falls_back(self):
+        resolved = resolve_send_strategy(self.named, {"code": "ASPIRINE"}, "不存在")
+        self.assertEqual(resolved["kind"], "fixed")
+
+    def test_no_strategy_anywhere(self):
+        self.assertEqual(resolve_send_strategy(self.named, {"code": "ASPIRINE"})["kind"], "fixed")
+        self.assertEqual(resolve_send_strategy(None, None)["kind"], "fixed")
 
 
 if __name__ == "__main__":
