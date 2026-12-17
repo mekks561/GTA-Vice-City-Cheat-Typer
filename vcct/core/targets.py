@@ -13,12 +13,18 @@
 
 from __future__ import annotations
 
+import json
 import re
+import time
 
 from dataclasses import dataclass, asdict
 
 MATCH_TYPES = ("exe", "title", "class")
 IME_POLICIES = ("disable", "keep")
+
+# 目标规则文件格式（独立 JSON，与 pack / strategies 风格一致；CLI 与界面共用）
+TARGETS_FILE_FORMAT = "vcct-targets"
+TARGETS_FILE_VERSION = 1
 
 
 @dataclass(frozen=True)
@@ -176,3 +182,36 @@ def move_target(items: list[dict], index: int, delta: int) -> list[dict]:
         return out
     out[index], out[dest] = out[dest], out[index]
     return out
+
+
+def build_targets_file(targets, exported_at: str = "") -> dict:
+    """构造 `vcct-targets` v1 导出文档（纯函数）。"""
+    return {
+        "format": TARGETS_FILE_FORMAT,
+        "version": TARGETS_FILE_VERSION,
+        "exported_at": exported_at or time.strftime("%Y-%m-%d %H:%M:%S"),
+        "targets": normalize_targets(targets),
+    }
+
+
+def parse_targets_payload(raw) -> tuple[list[dict] | None, str]:
+    """校验已解析的 JSON 对象；返回 (normalized_rules 或 None, error_msg)。"""
+    if not isinstance(raw, dict):
+        return None, "顶层不是 JSON 对象"
+    fmt = raw.get("format")
+    if fmt != TARGETS_FILE_FORMAT:
+        return None, f"格式标记不对：format={fmt!r}，期望 {TARGETS_FILE_FORMAT!r}"
+    rules = raw.get("targets")
+    if not isinstance(rules, list) or not rules:
+        return None, "targets 字段缺失、不是数组或为空"
+    return normalize_targets(rules), ""
+
+
+def load_targets_file(path: str) -> tuple[list[dict] | None, str]:
+    """从磁盘读取并校验 targets 文件（CLI 与界面共用，错误文案一致）。"""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            raw = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        return None, f"文件无法读取或不是合法 JSON：{exc}"
+    return parse_targets_payload(raw)

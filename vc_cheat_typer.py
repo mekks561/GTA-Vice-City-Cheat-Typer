@@ -173,7 +173,9 @@ from vcct.core.strategy import (  # noqa: F401
     validate_strategy_spec,
 )
 from vcct.core.targets import (  # noqa: F401
+    build_targets_file,
     evaluate_targets,
+    load_targets_file,
     move_target,
     normalize_targets,
     resolve_target,
@@ -988,6 +990,8 @@ class SettingsDialog(tk.Toplevel):
         ttk.Button(btns, text="下移", command=lambda: self._move_rule(1)).pack(side="left", padx=(6, 0))
         ttk.Button(btns, text="删除", command=self._del_rule).pack(side="left", padx=(6, 0))
         ttk.Button(btns, text="从 games 迁移", command=self._migrate_targets).pack(side="right")
+        ttk.Button(btns, text="导入…", command=self._import_rules).pack(side="right", padx=(0, 6))
+        ttk.Button(btns, text="导出…", command=self._export_rules).pack(side="right")
 
         tbox = ttk.LabelFrame(frm, text=" 匹配测试 ", padding=10)
         tbox.pack(fill="x", pady=(10, 0))
@@ -1113,6 +1117,59 @@ class SettingsDialog(tk.Toplevel):
             return
         self._save_targets(existing + added)
         app.log(f"已迁移 {len(added)} 条 games 规则到目标规则。", "ok")
+
+    def _export_rules(self):
+        targets = self.app.store.get("targets") or []
+        if not targets:
+            messagebox.showinfo("没有可导出的规则", "当前没有目标规则。", parent=self)
+            return
+        path = filedialog.asksaveasfilename(
+            parent=self,
+            title="导出目标规则",
+            defaultextension=".json",
+            initialfile="targets.json",
+            filetypes=[("JSON 文件", "*.json"), ("所有文件", "*.*")],
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(build_targets_file(targets), fh, ensure_ascii=False, indent=2)
+        except OSError as exc:
+            messagebox.showerror("导出失败", f"无法写入文件：{exc}", parent=self)
+            return
+        self.app.log(f"已导出 {len(targets)} 条目标规则到 {path}。", "ok")
+        messagebox.showinfo("导出完成", f"已导出 {len(targets)} 条目标规则到：\n{path}", parent=self)
+
+    def _import_rules(self):
+        path = filedialog.askopenfilename(parent=self, title="导入目标规则", filetypes=[("JSON 文件", "*.json"), ("所有文件", "*.*")])
+        if not path:
+            return
+        rules, err = load_targets_file(path)
+        if err:
+            messagebox.showerror("导入失败", err, parent=self)
+            return
+        if not rules:
+            messagebox.showerror("导入失败", "文件里没有任何合法目标规则。", parent=self)
+            return
+        existing = list(self.app.store.get("targets") or [])
+        answer = messagebox.askyesnocancel(
+            "导入目标规则",
+            f"文件中有 {len(rules)} 条合法规则，当前已有 {len(existing)} 条。\n\n"
+            "「是」= 替换现有规则\n「否」= 合并到现有规则末尾\n「取消」= 不导入",
+            parent=self,
+        )
+        if answer is None:
+            return
+        if answer:
+            merged = rules
+            note = f"替换，原有 {len(existing)} 条丢弃"
+        else:
+            merged = existing + rules
+            note = f"合并，{len(existing)} + {len(rules)} = {len(merged)} 条"
+        self._save_targets(merged)
+        self.app.log(f"已导入 {len(rules)} 条目标规则（{note}）。", "ok")
+        messagebox.showinfo("导入完成", f"已导入 {len(rules)} 条目标规则（{note}）。", parent=self)
 
     # -- 发送策略（strategies 主表） -----------------------------------------
     def _page_strategies(self, nb):
