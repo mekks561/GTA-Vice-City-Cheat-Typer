@@ -4376,6 +4376,13 @@ class CheatApp:
 # 自检
 # ----------------------------------------------------------------------------
 def selftest() -> int:
+    # 重定向到 GBK 控制台时，打印 ⚠ 等字符会抛 UnicodeEncodeError 中断自检。
+    # 只放宽错误处理、不强制改编码，避免终端按 GBK 解码时出现乱码。
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     print(f"[1] {APP_NAME} v{APP_VER}  自检")
     ok = True
 
